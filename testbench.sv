@@ -29,11 +29,11 @@ module tb_addinstruction;
     logic [3:0] alu_control; //cu çıkışı alu girişi
     logic reg_write; //cu çıkışı RF girişi
     logic alu_src; //cu çıkışı mux_rs2_imm girişi
-    logic [1:0] imm_src; //cu çıkışı sgnextend girişi
-    logic result_src; //cu çıkışı mem_mux girişi
+    logic [2:0] imm_src; //cu çıkışı sgnextend girişi
+    logic [1:0] result_src; //cu çıkışı mem_mux girişi
     logic mem_write; //cu çıkışı store_unit girişi
     logic zero;
-    logic pc_src;
+    logic [1:0] pc_src;
 
 
     logic [31:0] dbg_x0,  dbg_x1,  dbg_x2,  dbg_x3,  dbg_x4,  dbg_x5,  dbg_x6,  dbg_x7,
@@ -189,6 +189,7 @@ module tb_addinstruction;
     mux_data_mem_cikisi u_muxy (
         .alu_out      (write_data),
         .data_mem_out (lbdiv_mux),
+        .pc_plusfour(pc_incremented),
         .result_src   (result_src),
         .to_rf        (mux_out_aluormem)
     );
@@ -207,6 +208,7 @@ module tb_addinstruction;
         .pc_src(pc_src),
         .pc_plusfour (pc_incremented),
         .pc_jumped (pc_jumped),
+        .pc_jumpedjalr(write_data),
         .pc_next (next_pc)
     );
 

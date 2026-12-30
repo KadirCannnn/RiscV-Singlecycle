@@ -79,7 +79,8 @@ module decoder (
                 func7 = instruction[31:25];
             end
 
-            // I-tipi (ALU)
+            // I-tipi (ALU) ve JALR
+            7'b1100111,
             7'b0000011,
             7'b0010011: begin
                 rd             = instruction[11:7];
@@ -106,6 +107,13 @@ module decoder (
                 rs2            = instruction[24:20];               
 
             end
+
+            //JAL
+            7'b1101111: begin                
+                rd    = instruction[11:7];
+            end
+
+
 
 
 
@@ -195,28 +203,28 @@ module control_unit (
     output logic [3:0] alu_control,
     output logic       reg_write,
     output logic       alu_src,
-    output logic [1:0] imm_src,
-    output logic result_src,
+    output logic [2:0] imm_src,
+    output logic [1:0] result_src,
     output logic mem_write,
-    output logic pc_src
+    output logic [1:0] pc_src
     
 );
     always_comb begin
         alu_control = 4'b0000;
         reg_write   = 1'b0;
         alu_src     = 1'b0;
-        imm_src     = 2'b00;
-        result_src = 1'b0;
+        imm_src     = 3'b000;
+        result_src = 2'b00;
         mem_write = 1'b0;
-        pc_src = 1'b0;
+        pc_src = 2'b00;
 
         case (opcode)
             // R-tipi
             7'b0110011: begin
                 reg_write = 1'b1;
                 alu_src   = 1'b0;
-                imm_src     = 2'b00;
-                result_src = 1'b0;
+                imm_src     = 3'b000;
+                result_src = 2'b00;
                 mem_write = 1'b0;
                 case (func3)
                     3'b000: begin
@@ -257,8 +265,8 @@ module control_unit (
             7'b0010011: begin
                 reg_write = 1'b1;
                 alu_src   = 1'b1;
-                imm_src     = 2'b01;
-                result_src = 1'b0;
+                imm_src     = 3'b001;
+                result_src = 2'b00;
                 mem_write = 1'b0;
                 case (func3)
                     3'b000: alu_control = 4'b0000; // ADDI
@@ -287,11 +295,11 @@ module control_unit (
 
             // I tipi load
             7'b0000011: begin
-                result_src = 1'b1;
+                result_src = 2'b01;
                 alu_control = 4'b0000;
                 reg_write   = 1'b1;
                 alu_src     = 1'b1;
-                imm_src     = 2'b01;
+                imm_src     = 3'b001;
                 mem_write = 1'b0;
                 
             end
@@ -299,41 +307,67 @@ module control_unit (
 
             //S tipi
             7'b0100011: begin
-                result_src = 1'b0;
+                result_src = 2'b00;
                 alu_control = 4'b0000;
                 reg_write   = 1'b0;
                 alu_src     = 1'b1;
-                imm_src     = 2'b10;
+                imm_src     = 3'b010;
                 mem_write = 1'b1;
                 
             end
 
             //B tipi
             7'b1100011: begin
-                result_src = 1'b0;                
+                result_src = 2'b00;                
                 reg_write   = 1'b0;
                 alu_src     = 1'b0;
-                imm_src     = 2'b11;
+                imm_src     = 3'b011;
                 mem_write = 1'b0;
                 case (func3)
-                    3'b000: begin alu_control = 4'b0001; pc_src =  zero; end // beq
-                    3'b001: begin alu_control = 4'b0001; pc_src = ~zero; end // bne
-                    3'b100: begin alu_control = 4'b0011; pc_src = ~zero; end // blt
-                    3'b101: begin alu_control = 4'b0011; pc_src =  zero; end // bge
-                    3'b110: begin alu_control = 4'b0100; pc_src = ~zero; end // bltu
-                    3'b111: begin alu_control = 4'b0100; pc_src =  zero; end // bgeu
-                    default: begin alu_control = 4'b0000; pc_src = 1'b0; end
+                    3'b000: begin alu_control = 4'b0001; pc_src = {1'b0,  zero}; end // beq
+                    3'b001: begin alu_control = 4'b0001; pc_src = {1'b0, ~zero}; end // bne
+                    3'b100: begin alu_control = 4'b0011; pc_src = {1'b0, ~zero}; end // blt
+                    3'b101: begin alu_control = 4'b0011; pc_src = {1'b0,  zero}; end // bge
+                    3'b110: begin alu_control = 4'b0100; pc_src = {1'b0, ~zero}; end // bltu
+                    3'b111: begin alu_control = 4'b0100; pc_src = {1'b0,  zero}; end // bgeu
+                    default: begin alu_control = 4'b0000; pc_src = 2'b00; end
                 endcase
                 
             end
+
+            //JAL
+            7'b1101111: begin
+                result_src = 2'b10;
+                alu_control = 4'b0000;
+                reg_write   = 1'b1;
+                alu_src     = 1'b0;
+                imm_src     = 3'b100;
+                mem_write = 1'b0;
+                pc_src = 2'b01;
+
+            end
+            //JALR
+            7'b1100111: begin
+                result_src = 2'b10;
+                alu_control = 4'b0000;
+                reg_write   = 1'b1;
+                alu_src     = 1'b1;
+                imm_src     = 3'b001;
+                mem_write = 1'b0;
+                pc_src = 2'b10;
+
+            end
+
+
+
 
             default: begin
                 alu_control = 4'b0000;
                 reg_write   = 1'b0;
                 alu_src     = 1'b0;
-                imm_src     = 2'b00;
-                result_src = 1'b0;
-                pc_src = 1'b0;
+                imm_src     = 3'b000;
+                result_src = 2'b00;
+                pc_src = 2'b00;
                 mem_write = 1'b0;
             end
         endcase
@@ -346,22 +380,24 @@ endmodule
 
 module sign_extend (
     input  logic [24:0] imm_in,   // decoder'dan gelen immediateItype
-    input  logic [1:0]   imm_src,  // control_unit'ten gelen sinyal
+    input  logic [2:0]   imm_src,  // control_unit'ten gelen sinyal
     output logic [31:0] imm_out   // ALU MUX'ına gidecek 32-bit veri
 );
     always_comb begin
         case (imm_src)
 
             //R tipi yada default
-            2'b00: imm_out = 32'b0;
+            3'b000: imm_out = 32'b0;
             // I-type 
-            2'b01: imm_out = {{20{imm_in[24]}}, imm_in[24:13]};
+            3'b001: imm_out = {{20{imm_in[24]}}, imm_in[24:13]};
 
             // S-type 
-            2'b10: imm_out = {{20{imm_in[24]}}, imm_in[24:18], imm_in[4:0]};
+            3'b010: imm_out = {{20{imm_in[24]}}, imm_in[24:18], imm_in[4:0]};
 
             // B-type 
-            2'b11: imm_out = {{19{imm_in[24]}}, imm_in[24], imm_in[0], imm_in[23:18], imm_in[4:1], 1'b0};
+            3'b011: imm_out = {{19{imm_in[24]}}, imm_in[24], imm_in[0], imm_in[23:18], imm_in[4:1], 1'b0};
+
+            3'b100: imm_out = {{12{imm_in[24]}}, imm_in[12:5], imm_in[13], imm_in[23:14], 1'b0};
 
             default: imm_out = 32'd0;
         endcase
@@ -498,14 +534,16 @@ endmodule
 module mux_data_mem_cikisi (
     input  logic [31:0] alu_out,
     input  logic [31:0] data_mem_out,
-    input  logic        result_src,
+    input logic [31:0] pc_plusfour,
+    input  logic [1:0] result_src,
     output logic [31:0] to_rf
 );
 
     always_comb begin
         case (result_src)
-            1'b0:    to_rf = alu_out;
-            1'b1:    to_rf = data_mem_out;
+            2'b00:    to_rf = alu_out;
+            2'b01:    to_rf = data_mem_out;
+            2'b10:    to_rf = pc_plusfour;
             default: to_rf = 32'd0;
         endcase
     end
@@ -572,16 +610,19 @@ endmodule
 
 
 module mux_pc_src (
-    input logic pc_src,
+    input logic [1:0] pc_src,
     input logic [31:0] pc_plusfour,
     input logic [31:0] pc_jumped,
+    input logic [31:0] pc_jumpedjalr,
+
 
     output logic [31:0] pc_next
 );
     always_comb begin
         case (pc_src)
-            1'b0: pc_next = pc_plusfour; 
-            1'b1: pc_next = pc_jumped; 
+            2'b00: pc_next = pc_plusfour; 
+            2'b01: pc_next = pc_jumped; 
+            2'b10: pc_next = {pc_jumpedjalr[31:1], 1'b0};
 
             default: pc_next = 32'b0;
         endcase
